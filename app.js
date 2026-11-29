@@ -303,6 +303,9 @@ function logout(expired) {
 
 /* ───────────── asosiy qobiq ───────────── */
 
+/** Сотувчи учун «Қолдиқ» фақат ўз филиали */
+function subOf(p) { return p.id === 'stock' && !isAdmin() ? `${S.user.branch} қолдиғи` : p.sub; }
+
 function navButtons(pages) {
   return pages.map((p) => `<button data-page="${p.id}" class="${p.id === S.page ? 'on' : ''}" ${p.id === S.page ? 'aria-current="page"' : ''}>${ic(p.ic)}<span>${p.t}</span></button>`).join('');
 }
@@ -333,7 +336,7 @@ function renderApp() {
     <div class="stage">
       <header class="page-h">
         <span class="mark m-only">${ic('leaf')}</span>
-        <div class="ph-t"><h1 id="page-title">${pg.t}</h1><p id="page-sub">${pg.sub}</p></div>
+        <div class="ph-t"><h1 id="page-title">${pg.t}</h1><p id="page-sub">${subOf(pg)}</p></div>
         <div class="ph-r">${netHTML()}${brSel}
           <button class="icon-btn m-only" id="logout-m" title="Чиқиш" aria-label="Чиқиш">${ic('logout')}</button></div>
       </header>
@@ -376,7 +379,7 @@ function goPage(id) {
   });
   const p = PAGES.find((x) => x.id === S.page);
   const mb = $('#more-btn'); if (mb) mb.classList.toggle('on', !!p.more);
-  $('#page-title').textContent = p.t; $('#page-sub').textContent = p.sub;
+  $('#page-title').textContent = p.t; $('#page-sub').textContent = subOf(p);
   renderView(true);
   updateBadges();
   window.scrollTo({ top: 0 });
@@ -387,7 +390,7 @@ function openMore(list) {
   const root = $('#modal-root');
   root.innerHTML = `<div class="ov sheet-ov"><div class="bsheet" role="dialog" aria-modal="true" aria-label="Бўлимлар">
     <span class="grab"></span>
-    ${list.map((p) => `<button data-go="${p.id}" class="${p.id === S.page ? 'on' : ''}">${ic(p.ic)}<span><b>${p.t}</b><small>${p.sub}</small></span>${p.id === 'transfer' && incomingPending().length ? `<i class="nbadge">${incomingPending().length}</i>` : ''}</button>`).join('')}
+    ${list.map((p) => `<button data-go="${p.id}" class="${p.id === S.page ? 'on' : ''}">${ic(p.ic)}<span><b>${p.t}</b><small>${subOf(p)}</small></span>${p.id === 'transfer' && incomingPending().length ? `<i class="nbadge">${incomingPending().length}</i>` : ''}</button>`).join('')}
   </div></div>`;
   const close = () => { const ov = $('.ov'); if (ov) ov.classList.add('out'); setTimeout(() => { root.innerHTML = ''; }, 160); };
   $('.ov').onclick = (e) => {
@@ -642,7 +645,7 @@ function viewTransfer() {
 
 function toHint() {
   const f = form('transfer');
-  if (!f.to) return '';
+  if (!f.to || !isAdmin()) return '';
   const ps = [...new Set(f.lines.filter((l) => l.product).map((l) => l.product))];
   if (!ps.length) return '';
   return `${ic('box')}<span>${esc(f.to)} қолдиғи: ${ps.map((p) => `${esc(p)} — <b>${stockOf(f.to, p)}</b>`).join(', ')}</span>`;
@@ -1759,7 +1762,9 @@ async function finCancel(no) {
 /* ───────────── qoldiq ───────────── */
 
 function viewStock() {
-  const brs = branchNames();
+  // сотувчи бошқа филиаллар омборини кўрмайди
+  const brs = isAdmin() ? branchNames() : [S.user.branch];
+  const one = brs.length === 1;
   const prods = S.cfg.products || [];
   const me = S.branch;
   const scope = me ? [me] : brs;
@@ -1784,7 +1789,7 @@ function viewStock() {
     <summary>${ic('alert')}<span><b>${low.length} та маҳсулот кам қолган</b>${me ? ' — ' + esc(me) : ''}</span></summary>
     <ul class="low">${low.map((x) => `<li><span class="nm">${esc(x.p.name)}${me ? '' : `<small>${esc(x.b)}</small>`}</span>
       <span class="q ${x.q <= 0 ? 'zero' : ''}">${x.q} ${esc(x.p.unit)}</span>
-      <span class="donor">${x.donor ? `${esc(x.donor[0])}да ${x.donor[1]} бор` : 'Бошқа филиалда ҳам кам'}</span></li>`).join('')}</ul>
+      ${isAdmin() ? `<span class="donor">${x.donor ? `${esc(x.donor[0])}да ${x.donor[1]} бор` : 'Бошқа филиалда ҳам кам'}</span>` : ''}</li>`).join('')}</ul>
     ${me ? `<button class="btn soft sm" data-act="go-transfer">${ic('transfer')}Ўтказма қилиш</button>` : ''}
   </details></section>` : ''}
   <section class="panel">
@@ -1794,14 +1799,14 @@ function viewStock() {
       <button class="btn soft sm" data-act="refresh">${ic('refresh')}Янгилаш</button>
     </div>
     <div class="tbl-wrap"><table class="tbl stock" id="stock-tbl">
-      <thead><tr><th class="sticky">Маҳсулот</th>${brs.map((b) => `<th class="num ${b === me ? 'me' : ''}">${esc(b)}</th>`).join('')}<th class="num">Жами</th></tr></thead>
+      <thead><tr><th class="sticky">Маҳсулот</th>${brs.map((b) => `<th class="num ${b === me ? 'me' : ''}">${one ? 'Қолдиқ' : esc(b)}</th>`).join('')}${one ? '' : '<th class="num">Жами</th>'}</tr></thead>
       <tbody>${prods.map((p) => {
         const qs = brs.map((b) => stockOf(b, p.name));
         return `<tr data-name="${esc(p.name.toLowerCase())}"><td class="sticky"><span class="pn">${esc(p.name)}</span>${p.price ? `<small>${fmt(p.price)} ${cur()}</small>` : ''}</td>
           ${qs.map((q, i) => { const tq = (transit[brs[i]] || {})[p.name]; return `<td class="num ${brs[i] === me ? 'me' : ''}"><span class="qv ${q <= 0 ? 'zero' : q <= p.min ? 'low' : ''}">${fmt(q)}</span>${tq ? `<small class="transit">+${fmt(tq)} йўлда</small>` : ''}</td>`; }).join('')}
-          <td class="num tot">${fmt(qs.reduce((a, c) => a + c, 0))}</td></tr>`;
+          ${one ? '' : `<td class="num tot">${fmt(qs.reduce((a, c) => a + c, 0))}</td>`}</tr>`;
       }).join('')}</tbody>
-      <tfoot><tr><td class="sticky">Жами</td>${totals.map((t, i) => `<td class="num ${brs[i] === me ? 'me' : ''}">${fmt(t)}</td>`).join('')}<td class="num">${fmt(totals.reduce((a, c) => a + c, 0))}</td></tr></tfoot>
+      <tfoot><tr><td class="sticky">Жами</td>${totals.map((t, i) => `<td class="num ${brs[i] === me ? 'me' : ''}">${fmt(t)}</td>`).join('')}${one ? '' : `<td class="num">${fmt(totals.reduce((a, c) => a + c, 0))}</td>`}</tr></tfoot>
     </table></div>
   </section>`;
 }
