@@ -86,6 +86,7 @@ function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return n
 function lsSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* */ } }
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtPct = (v) => `${String(Number(v || 0)).replace('.', ',')} %`;
 const num = (v) => { const n = Number(String(v == null ? '' : v).replace(/[^\d]/g, '')); return isFinite(n) ? n : 0; };
 const fmt = (n) => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -553,6 +554,7 @@ function viewSale() {
   const nb = needBranch();
   if (nb) return nb;
   const f = form('sale');
+  if (f.doctor && !(S.cfg.doctors || []).includes(f.doctor)) f.doctor = '';
   return `<div class="work">
     <section class="panel sheet">
       <div class="who">
@@ -560,8 +562,9 @@ function viewSale() {
           <div class="in-ic">${ic('user')}<input id="f-client" data-ff="client" value="${esc(f.client)}" placeholder="Масалан: Каримов Алишер" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ac-client"><div class="ac hidden" id="ac-client" role="listbox"></div></div>
         </label>
         <label class="field"><span>Юборган врач</span>
-          <div class="in-ic">${ic('doctor')}<input id="f-doctor" data-ff="doctor" list="dl-doctors" value="${esc(f.doctor)}" placeholder="Рўйхатдан танланг ёки ёзинг" autocomplete="off"></div>
-          <datalist id="dl-doctors">${(S.cfg.doctors || []).map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
+          <div class="in-ic">${ic('doctor')}<select id="f-doctor" data-ff="doctor" aria-label="Юборган врач">
+            <option value="">— Врачсиз</option>${(S.cfg.doctors || []).map((d) => `<option value="${esc(d)}" ${d === f.doctor ? 'selected' : ''}>${esc(d)}</option>`).join('')}
+          </select></div>
         </label>
       </div>
       ${linesHTML('sale')}
@@ -708,7 +711,7 @@ function acPick(i) {
   f.client = c.name;
   $('#f-client').value = c.name;
   const doc = $('#f-doctor');
-  if (c.doctor && doc && !doc.value.trim()) { doc.value = c.doctor; f.doctor = c.doctor; }
+  if (c.doctor && doc && !doc.value && (S.cfg.doctors || []).includes(c.doctor)) { doc.value = c.doctor; f.doctor = c.doctor; }
   acClose();
   const next = document.querySelector('#lines .prod-in');
   if (next) next.focus();
@@ -1994,8 +1997,10 @@ function repBody(d) {
     </div>
     <div>
       <h3 class="sec">Юборган врачлар</h3>
-      ${docs.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Врач</th><th class="num">Чек</th><th class="num">Дона</th><th class="num">Сумма</th><th class="w"></th></tr></thead>
-        <tbody>${docs.map(([n, x]) => `<tr><td>${esc(n)}</td><td class="num">${fmt(x.docs)}</td><td class="num">${fmt(x.qty)}</td><td class="num b">${fmt(x.sum)}</td><td class="w">${bar(x.sum, dMax)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Бу даврда сотув йўқ</p>'}
+      ${docs.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Врач</th><th class="num">Чек</th><th class="num">Дона</th><th class="num">Соф сумма</th><th class="num">Улуш</th><th class="num">Улуш суммаси</th></tr></thead>
+        <tbody>${docs.map(([n, x]) => `<tr><td>${esc(n)}<div class="mini-bar">${bar(x.sum, dMax)}</div></td><td class="num">${fmt(x.docs)}</td><td class="num">${fmt(x.qty)}</td><td class="num b">${fmt(x.sum)}</td><td class="num muted">${x.share != null ? fmtPct(x.share) : '—'}</td><td class="num b fee">${x.fee ? fmt(x.fee) : '—'}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td>Жами</td><td class="num">${fmt(docs.reduce((a, [, x]) => a + x.docs, 0))}</td><td class="num">${fmt(docs.reduce((a, [, x]) => a + x.qty, 0))}</td><td class="num">${fmt(docs.reduce((a, [, x]) => a + x.sum, 0))}</td><td></td><td class="num fee">${fmt(docs.reduce((a, [, x]) => a + (x.fee || 0), 0))}</td></tr></tfoot></table></div>
+        <p class="hint soft">${ic('doctor')}<span>Улуш — врач юборган мижозлар соф сотувидан (чегирма ва қайтаришлар айрилгандан кейин). Фоизни Созламалар → Врачларда ўзгартирасиз.</span></p>` : '<p class="empty">Бу даврда сотув йўқ</p>'}
     </div>
   </div>
 
@@ -2190,8 +2195,9 @@ async function exportExcel(btn) {
     xlTable(wb.addWorksheet('Врачлар'), {
       title: 'Юборган врачлар бўйича', sub: filt,
       cols: [{ h: '№', w: 5, num: true, fmt: '0' }, { h: 'Врач', w: 30 }, { h: 'Чеклар', w: 10, num: true, sum: true },
-        { h: 'Дона (соф)', w: 12, num: true, sum: true }, { h: 'Соф сумма', w: 16, num: true, sum: true }],
-      rows: docs.map(([n, x], i) => [i + 1, n, x.docs, x.qty, x.sum]),
+        { h: 'Дона (соф)', w: 12, num: true, sum: true }, { h: 'Соф сумма', w: 16, num: true, sum: true },
+        { h: 'Улуш, %', w: 10, num: true, fmt: '0.##' }, { h: 'Улуш суммаси', w: 16, num: true, sum: true }],
+      rows: docs.map(([n, x], i) => [i + 1, n, x.docs, x.qty, x.sum, x.share != null ? Number(x.share) : '', x.fee || 0]),
       total: true,
     });
 
@@ -2371,8 +2377,9 @@ function setBody() {
       <p class="hint soft">${ic('note')}<span>Филиал номини ўзгартириш хавфсиз — эски ёзувлар ҳам янги ном билан кўринади.</span></p>`;
   }
   if (tab === 'doctors') {
-    return `${search}<div class="tbl-wrap"><table class="tbl set" id="set-tbl"><thead><tr><th>Врач</th><th>Изоҳ</th><th>Ҳолат</th><th></th></tr></thead>
-      <tbody>${d.doctors.map((x) => `<tr class="${x.active ? '' : 'inactive'}" data-name="${esc(x.name.toLowerCase())}"><td class="b">${esc(x.name)}</td><td class="muted">${esc(x.note)}</td><td>${stateTag(x.active)}</td><td class="act">${editBtn(x.id)}</td></tr>`).join('')}</tbody></table></div>`;
+    return `${search}<div class="tbl-wrap"><table class="tbl set" id="set-tbl"><thead><tr><th>Врач</th><th>Изоҳ</th><th class="num">Улуш</th><th>Ҳолат</th><th></th></tr></thead>
+      <tbody>${d.doctors.map((x) => `<tr class="${x.active ? '' : 'inactive'}" data-name="${esc(x.name.toLowerCase())}"><td class="b">${esc(x.name)}</td><td class="muted">${esc(x.note)}</td><td class="num b">${fmtPct(x.share)}</td><td>${stateTag(x.active)}</td><td class="act">${editBtn(x.id)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="hint soft">${ic('doctor')}<span>Сотувчилар врачни фақат шу рўйхатдан танлайди — янги врачни фақат админ қўшади. Сотувда фақат «Фаол» врачлар кўринади.</span></p>`;
   }
   if (tab === 'payTypes') {
     return `<div class="tbl-wrap"><table class="tbl set"><thead><tr><th>Тўлов тури</th><th>Қандай ишлайди</th><th>Ҳолат</th><th></th></tr></thead>
@@ -2449,7 +2456,8 @@ function editItem(kind, item) {
     ]],
     doctor: [item ? 'Врачни таҳрирлаш' : 'Янги врач', [
       { key: 'name', label: 'Исми', value: item && item.name, full: true, placeholder: 'Масалан: Др. Каримов' },
-      { key: 'note', label: 'Изоҳ', value: item && item.note, full: true },
+      { key: 'note', label: 'Изоҳ', value: item && item.note },
+      { key: 'share', label: 'Улуш, %', type: 'pct', value: item ? Number(item.share) : 7, placeholder: '7' },
       { key: 'active', label: 'Фаол — рўйхатда кўринади', type: 'check', value: item ? item.active : true, full: true },
     ]],
     paytype: [item ? 'Тўлов турини таҳрирлаш' : 'Янги тўлов тури', [
@@ -2489,7 +2497,7 @@ function fieldHTML(f) {
   if (f.type === 'select') return `<label class="${cls}" data-field="${f.key}"><span>${esc(f.label)}</span><select name="${f.key}">${f.options.map(([v, t]) => `<option value="${esc(v)}" ${v === f.value ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
   if (f.type === 'date') return `<label class="${cls}" data-field="${f.key}"><span>${esc(f.label)}</span><input type="date" name="${f.key}" value="${esc(f.value || '')}"></label>`;
   const numeric = ['money', 'int', 'pin'].includes(f.type);
-  return `<label class="${cls}" data-field="${f.key}"><span>${esc(f.label)}</span><input name="${f.key}" value="${esc(f.value == null ? '' : f.value)}" ${numeric ? 'inputmode="numeric"' : ''} ${f.type === 'pin' ? 'type="password" autocomplete="new-password"' : 'autocomplete="off"'} placeholder="${esc(f.placeholder || '')}" class="${f.type === 'money' ? 'money' : ''}"></label>`;
+  return `<label class="${cls}" data-field="${f.key}"><span>${esc(f.label)}</span><input name="${f.key}" value="${esc(f.value == null ? '' : f.value)}" ${numeric ? 'inputmode="numeric"' : f.type === 'pct' ? 'inputmode="decimal"' : ''} ${f.type === 'pin' ? 'type="password" autocomplete="new-password"' : 'autocomplete="off"'} placeholder="${esc(f.placeholder || '')}" class="${f.type === 'money' ? 'money' : ''}"></label>`;
 }
 
 function formModal({ title, fields, onSubmit, ok = 'Сақлаш' }) {
@@ -2522,6 +2530,7 @@ function formModal({ title, fields, onSubmit, ok = 'Сақлаш' }) {
       const el = form.elements[f.key];
       if (f.type === 'check') v[f.key] = el.checked;
       else if (f.type === 'money' || f.type === 'int') v[f.key] = String(num(el.value));
+      else if (f.type === 'pct') v[f.key] = el.value.trim().replace(',', '.').replace(/[^\d.]/g, '');
       else v[f.key] = el.value.trim();
     });
     const btn = $('#fm-ok');

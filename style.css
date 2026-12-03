@@ -823,3 +823,10 @@ td .transit { display: block; color: var(--honey-d); font-size: 11.5px; font-wei
   .pend .pbtns { width: 100%; }
   .pend .pbtns .btn { flex: 1; justify-content: center; }
 }
+
+/* ───── врачлар: рўйхатдан танлаш ва улуш ───── */
+.in-ic select { padding-left: 42px; }
+td .mini-bar { margin-top: 6px; max-width: 160px; }
+td .mini-bar .bar { display: block; }
+.tbl td.fee { color: var(--forest); }
+.tbl tfoot td.fee { color: var(--leaf-d, var(--forest)); }
