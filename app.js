@@ -1962,7 +1962,7 @@ function kassaHTML(d) {
   const sum = (f) => k.reduce((a, x) => a + (x[f] || 0), 0);
   const neg = (v) => (v ? `−${fmt(v)}` : '<span class="muted">0</span>');
   return `<h3 class="sec">Касса — нақд пул, кунлар бўйича</h3>
-  <p class="hint soft">${ic('cash')}<span>Ҳар куни кассага тушган нақддан мижозга қайтарилган пул, нақд харажат ва кассадан ечилган пул айрилади. Нақд харажатни <b>Молия → «Аптека харажати»</b>, раҳбарга берилган пулни <b>«Кассадан пул ечиш»</b> орқали сабаби билан киритинг.</span></p>
+  <p class="hint soft">${ic('cash')}<span>Ҳар куни кассага тушган нақддан мижозга қайтарилган пул, нақд харажат ва кассадан ечилган пул айрилади. Нақд харажатни <b>Молия → «Харажат ёзиш»</b>, раҳбарга берилган пулни <b>Молия → «Кассадан пул ечиш»</b> тугмаси орқали сабаби билан киритинг.</span></p>
   ${k.length ? `<div class="tbl-wrap"><table class="tbl kassa"><thead><tr><th>Кун</th><th>Филиал</th><th class="num">Нақд сотув</th><th class="num">Қарздан нақд</th>
     <th class="num">Қайтарилди</th><th class="num">Харажат</th><th class="num">Кассадан ечилди</th><th class="num">Кун якуни (нақд)</th><th class="num">Карта, ЯТТ, МЧЖ</th></tr></thead>
     <tbody>${k.map((x) => `<tr><td class="nw">${dLabel(x.date)}</td><td class="nw">${esc(x.branch)}</td><td class="num">${fmt(x.sale + x.inOther)}</td><td class="num">${x.debt ? fmt(x.debt) : '<span class="muted">0</span>'}</td>
