@@ -1956,6 +1956,36 @@ function repBranches(d) {
   return branchNames().concat(Object.keys(d.byBranch).filter((b) => !branchNames().includes(b)));
 }
 
+/** Касса: ҳар кун ва филиал бўйича нақд ҳаракат (Молиядаги ёзувлардан) */
+function kassaHTML(d) {
+  const k = d.kassa || [];
+  const sum = (f) => k.reduce((a, x) => a + (x[f] || 0), 0);
+  const neg = (v) => (v ? `−${fmt(v)}` : '<span class="muted">0</span>');
+  return `<h3 class="sec">Касса — нақд пул, кунлар бўйича</h3>
+  <p class="hint soft">${ic('cash')}<span>Ҳар куни кассага тушган нақддан мижозга қайтарилган пул, нақд харажат ва кассадан ечилган пул айрилади. Нақд харажатни <b>Молия → «Аптека харажати»</b>, раҳбарга берилган пулни <b>«Кассадан пул ечиш»</b> орқали сабаби билан киритинг.</span></p>
+  ${k.length ? `<div class="tbl-wrap"><table class="tbl kassa"><thead><tr><th>Кун</th><th>Филиал</th><th class="num">Нақд сотув</th><th class="num">Қарздан нақд</th>
+    <th class="num">Қайтарилди</th><th class="num">Харажат</th><th class="num">Кассадан ечилди</th><th class="num">Кун якуни (нақд)</th><th class="num">Карта, ЯТТ, МЧЖ</th></tr></thead>
+    <tbody>${k.map((x) => `<tr><td class="nw">${dLabel(x.date)}</td><td class="nw">${esc(x.branch)}</td><td class="num">${fmt(x.sale + x.inOther)}</td><td class="num">${x.debt ? fmt(x.debt) : '<span class="muted">0</span>'}</td>
+      <td class="num neg">${neg(x.ret)}</td><td class="num neg">${neg(x.exp + x.outOther)}</td><td class="num neg">${neg(x.wd)}</td><td class="num b">${fmt(x.net)}</td><td class="num muted">${fmt(x.nonCash)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="2">Жами</td><td class="num">${fmt(sum('sale') + sum('inOther'))}</td><td class="num">${fmt(sum('debt'))}</td><td class="num neg">${neg(sum('ret'))}</td>
+      <td class="num neg">${neg(sum('exp') + sum('outOther'))}</td><td class="num neg">${neg(sum('wd'))}</td><td class="num">${fmt(sum('net'))}</td><td class="num">${fmt(sum('nonCash'))}</td></tr></tfoot></table></div>`
+    : '<p class="empty">Бу даврда касса ҳаракати йўқ</p>'}`;
+}
+
+/** Қарз тўловлари: қачон, қайси филиалга, қандай тўлов билан тушди */
+function debtPaysHTML(d) {
+  const rows = d.debtPays || [];
+  if (!rows.length) return `<h3 class="sec">Қарз тўловлари</h3><p class="empty">Бу даврда қарз тўланмаган</p>`;
+  const byPay = {};
+  rows.forEach((x) => { byPay[x.pay] = (byPay[x.pay] || 0) + x.amount; });
+  return `<h3 class="sec">Қарз тўловлари <span class="muted">· ${rows.length} та, жами ${fmt(rows.reduce((a, x) => a + x.amount, 0))}</span></h3>
+  <div class="chips-sum">${Object.entries(byPay).map(([p, v]) => `<span>${payTag(p)} <b>${fmt(v)}</b></span>`).join('')}</div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Тўланди</th><th>Қайси филиалга</th><th>Мижоз</th><th>Қарз чеки</th><th>Тўлов тури</th><th class="num">Сумма</th><th>Қабул қилди</th></tr></thead>
+    <tbody>${rows.map((x) => `<tr><td class="nw">${dLabel(x.date)} <span class="muted">${esc(x.time)}</span></td><td class="nw">${esc(x.branch)}</td><td>${esc(x.client)}</td>
+      <td class="nw"><b>${esc(x.sale)}</b> <span class="muted">${x.saleDate ? dLabel(x.saleDate) : ''}${x.saleBranch && x.saleBranch !== x.branch ? ' · ' + esc(x.saleBranch) : ''}</span></td>
+      <td>${payTag(x.pay)}</td><td class="num b pos">${fmt(x.amount)}</td><td class="nw muted">${esc(x.op)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
 function bar(v, max) { return `<span class="bar"><i style="width:${max ? Math.max(2, Math.round((v / max) * 100)) : 0}%"></i></span>`; }
 
 function repBody(d) {
@@ -2006,7 +2036,7 @@ function repBody(d) {
 
   <div class="two">
     <div>
-      <h3 class="sec">Тўлов турлари (сотув, чегирмадан кейин)</h3>
+      <h3 class="sec">Сотув тўлов турлари бўйича <span class="muted">· қайтариш ва харажат айрилмаган, кассага қаранг</span></h3>
       ${d.byPay.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Тур</th><th class="num">Чек</th><th class="num">Сумма</th><th class="w"></th></tr></thead>
         <tbody>${d.byPay.map((x) => `<tr><td>${payTag(x.pay)}</td><td class="num">${fmt(x.docs)}</td><td class="num b">${fmt(x.sum)}</td><td class="w">${bar(x.sum, Math.max(...d.byPay.map((y) => y.sum)))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Бу даврда сотув йўқ</p>'}
     </div>
@@ -2014,11 +2044,15 @@ function repBody(d) {
       <h3 class="sec">Қарзлар</h3>
       <div class="tbl-wrap"><table class="tbl"><tbody>
         <tr><td>Шу даврда қарзга сотилди</td><td class="num b">${fmt(d.debt.given)}</td></tr>
-        <tr><td>Шу даврда қарз тўланди</td><td class="num b pos">${fmt(d.debt.paid)}</td></tr>
+        <tr><td>Шу даврда қарз тўланди <span class="muted">— пастда кун ва филиал бўйича</span></td><td class="num b pos">${fmt(d.debt.paid)}</td></tr>
         <tr><td>Ҳозир очиқ қарз (${fmt(d.debt.openCount)} та)</td><td class="num b">${fmt(d.debt.open)}</td></tr>
       </tbody></table></div>
     </div>
   </div>
+
+  ${kassaHTML(d)}
+
+  ${debtPaysHTML(d)}
 
   <h3 class="sec">Чегирмалар ${d.discounts.length ? `<span class="muted">· ${d.discounts.length} та, жами −${fmt(t.discount)}</span>` : ''}</h3>
   ${d.discounts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Сана</th><th>Чек</th><th>Филиал</th><th>Мижоз</th><th>Сотувчи</th><th class="num">Нархда</th><th class="num">Чегирма</th><th>Сабаби</th></tr></thead>
@@ -2233,6 +2267,21 @@ async function exportExcel(btn) {
         { h: 'Сотувчи', w: 14 }, { h: 'Нархда', w: 14, num: true, sum: true }, { h: 'Чегирма', w: 13, num: true, sum: true },
         { h: 'Тўланди', w: 14, num: true, sum: true }, { h: 'Сабаби', w: 40 }],
       rows: d.discounts.map((x) => [xlDate(x.date), x.time, x.doc, x.branch, x.client, x.op, x.gross, x.disc, x.gross - x.disc, x.note]),
+      total: true,
+    });
+    xlTable(wb.addWorksheet('Касса', { properties: { tabColor: { argb: 'FF1F8F55' } } }), {
+      title: 'Касса — нақд пул, кунлар ва филиаллар бўйича', sub: `${filt} · Кун якуни = нақд сотув + қарздан нақд − қайтарилди − харажат − кассадан ечилди`,
+      cols: [{ h: 'Кун', w: 11, date: true }, { h: 'Филиал', w: 26 }, { h: 'Нақд сотув', w: 14, num: true, sum: true }, { h: 'Қарздан нақд', w: 14, num: true, sum: true },
+        { h: 'Қайтарилди', w: 13, num: true, sum: true }, { h: 'Харажат', w: 13, num: true, sum: true }, { h: 'Кассадан ечилди', w: 15, num: true, sum: true },
+        { h: 'Кун якуни (нақд)', w: 16, num: true, sum: true }, { h: 'Карта, ЯТТ, МЧЖ', w: 16, num: true, sum: true }],
+      rows: (d.kassa || []).slice().reverse().map((x) => [xlDate(x.date), x.branch, x.sale + x.inOther, x.debt, x.ret, x.exp + x.outOther, x.wd, x.net, x.nonCash]),
+      total: true,
+    });
+    xlTable(wb.addWorksheet('Қарз тўловлари'), {
+      title: 'Қарз тўловлари: қачон, қайси филиалга, қандай тўланди', sub: filt,
+      cols: [{ h: 'Тўланди', w: 11, date: true }, { h: 'Вақт', w: 7 }, { h: 'Филиал', w: 26 }, { h: 'Мижоз', w: 26 }, { h: 'Қарз чеки', w: 10 },
+        { h: 'Қарз санаси', w: 11, date: true }, { h: 'Тўлов тури', w: 12 }, { h: 'Сумма', w: 14, num: true, sum: true }, { h: 'Қабул қилди', w: 14 }],
+      rows: (d.debtPays || []).slice().reverse().map((x) => [xlDate(x.date), x.time, x.branch, x.client, x.sale, x.saleDate ? xlDate(x.saleDate) : null, x.pay, x.amount, x.op]),
       total: true,
     });
     const [dbt, fin] = await Promise.all([

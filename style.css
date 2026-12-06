@@ -830,3 +830,9 @@ td .mini-bar { margin-top: 6px; max-width: 160px; }
 td .mini-bar .bar { display: block; }
 .tbl td.fee { color: var(--forest); }
 .tbl tfoot td.fee { color: var(--leaf-d, var(--forest)); }
+
+/* ───── ҳисобот: касса ва қарз тўловлари ───── */
+.tbl.kassa td.num.b { color: var(--forest); }
+.chips-sum { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 10px; font-size: 14px; }
+.chips-sum span { display: inline-flex; align-items: center; gap: 8px; }
+.chips-sum b { font-variant-numeric: tabular-nums; }
